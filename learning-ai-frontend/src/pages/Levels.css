@@ -1,0 +1,55 @@
+.levels-page{
+  min-height:100vh;
+  background: linear-gradient(to bottom right,#f5f9ff,#eef3ff);
+  padding:40px;
+  text-align:center;
+}
+
+.levels-page h1{
+  color:#1e3a8a;
+  margin-bottom:5px;
+}
+
+.levels-page p{
+  color:#555;
+  margin-bottom:30px;
+}
+
+.level-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:25px;
+  max-width:900px;
+  margin:auto;
+}
+
+.level-card{
+  background:white;
+  padding:40px 25px;
+  border-radius:20px;
+  box-shadow:0 12px 25px rgba(0,0,0,0.08);
+  cursor:pointer;
+  transition:0.3s;
+}
+
+.level-card:hover{
+  transform:translateY(-8px) scale(1.03);
+}
+
+.level-card h2{
+  margin-bottom:10px;
+}
+
+.level-card p{
+  color:#666;
+}
+
+.beginner{ border-top:6px solid #22c55e; }
+.intermediate{ border-top:6px solid #2563eb; }
+.advanced{ border-top:6px solid #7c3aed; }
+
+@media(max-width:900px){
+  .level-grid{
+    grid-template-columns:1fr;
+  }
+}
