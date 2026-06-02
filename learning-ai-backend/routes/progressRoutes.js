@@ -16,11 +16,65 @@ router.get("/:userId", (req, res) => {
         return res.status(500).json({ message: "Server error" });
       }
 
+      // 🔥 FIX: If no progress → create default
       if (results.length === 0) {
-        return res.status(404).json({ message: "Progress not found" });
+        const defaultProgress = {
+          user_id: userId,
+          level: "Beginner",
+          xp: 0,
+          next_level_xp: 100,
+          streak: 1,
+          completed: 0,
+          accuracy: 0,
+          speed: 0,
+          consistency: 0
+        };
+
+        db.query(
+          `INSERT INTO progress 
+          (user_id, level, xp, next_level_xp, streak, completed, accuracy, speed, consistency)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            defaultProgress.user_id,
+            defaultProgress.level,
+            defaultProgress.xp,
+            defaultProgress.next_level_xp,
+            defaultProgress.streak,
+            defaultProgress.completed,
+            defaultProgress.accuracy,
+            defaultProgress.speed,
+            defaultProgress.consistency
+          ],
+          (insertErr) => {
+            if (insertErr) {
+              console.error("INSERT ERROR:", insertErr);
+              return res.status(500).json({ message: "Insert failed" });
+            }
+
+            // 🔥 send default + skills
+            return res.json({
+              ...defaultProgress,
+              skills: []
+            });
+          }
+        );
+
+        return;
       }
 
-      res.json(results[0]);
+      const data = results[0];
+
+      // 🔥 ADD SKILLS (simple logic)
+      const skills = [
+        { name: "Accuracy", value: data.accuracy || 0 },
+        { name: "Speed", value: data.speed || 0 },
+        { name: "Consistency", value: data.consistency || 0 }
+      ];
+
+      res.json({
+        ...data,
+        skills
+      });
     }
   );
 });
@@ -28,6 +82,7 @@ router.get("/:userId", (req, res) => {
 /* ================= UPDATE USER PROGRESS ================= */
 router.post("/:userId", (req, res) => {
   const { userId } = req.params;
+
   const {
     level,
     xp,
@@ -55,13 +110,41 @@ router.post("/:userId", (req, res) => {
       consistency,
       userId
     ],
-    (err) => {
+    (err, result) => {
       if (err) {
         console.error("UPDATE PROGRESS ERROR:", err);
         return res.status(500).json({ message: "Server error" });
       }
 
-      res.json({ message: "Progress updated successfully" });
+      // 🔥 FIX: if no row updated → insert
+      if (result.affectedRows === 0) {
+        db.query(
+          `INSERT INTO progress 
+          (user_id, level, xp, next_level_xp, streak, completed, accuracy, speed, consistency)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            userId,
+            level,
+            xp,
+            next_level_xp,
+            streak,
+            completed,
+            accuracy,
+            speed,
+            consistency
+          ],
+          (insertErr) => {
+            if (insertErr) {
+              console.error("INSERT ERROR:", insertErr);
+              return res.status(500).json({ message: "Insert failed" });
+            }
+
+            res.json({ message: "Progress created successfully" });
+          }
+        );
+      } else {
+        res.json({ message: "Progress updated successfully" });
+      }
     }
   );
 });

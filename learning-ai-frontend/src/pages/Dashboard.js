@@ -1,12 +1,20 @@
 import { useNavigate } from "react-router-dom";
+import { useEffect } from "react";
 import "./Dashboard.css";
 
 function Dashboard() {
   const navigate = useNavigate();
 
+  // 🔥 FIX → Reset chatbot completely when entering dashboard
+  useEffect(() => {
+    localStorage.setItem("chatMode", "learning");
+    localStorage.removeItem("chatTopic"); // ✅ IMPORTANT FIX
+    console.log("DASHBOARD MODE SET: learning");
+  }, []);
+
   // 🔥 When user clicks any subject
   const startQuiz = (category, topic) => {
-    navigate("/levels", {   // ✅ FIXED HERE
+    navigate("/levels", {
       state: {
         topic: topic
       }

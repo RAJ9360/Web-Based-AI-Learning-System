@@ -8,104 +8,29 @@ const client = new OpenAI({
   baseURL: "https://api.groq.com/openai/v1",
 });
 
-router.post("/", async (req, res) => {
+/* ================= AI TOPIC EXTRACTOR ================= */
+const extractTopics = async (message) => {
   try {
-    const { message } = req.body;
-
-    if (!message) {
-      return res.status(400).json({
-        reply: "Message is required."
-      });
-    }
-
-    /* ===== Safety check to block direct answer requests ===== */
-    const blockedWords = [
-      "correct answer",
-      "give answer",
-      "which option",
-      "final answer",
-      "solution",
-      "tell the answer"
-    ];
-
-    const lowerMsg = message.toLowerCase();
-
-    if (blockedWords.some(word => lowerMsg.includes(word))) {
-      return res.json({
-        reply: `❌ I cannot reveal the direct answer.
-
-💡 Hint
-
-Step 1:
-Focus on understanding the logic used in the problem.
-
-Step 2:
-Break the problem into smaller steps and analyze the code carefully.
-
-📘 Explanation
-
-Step 1:
-Programming questions usually require understanding how the code executes line by line.
-
-Step 2:
-Try tracing the program manually to determine what happens at each step.`
-      });
-    }
-
-    /* ===== Call LLM ===== */
     const response = await client.chat.completions.create({
       model: "llama-3.3-70b-versatile",
-      temperature: 0.3,
+      temperature: 0.2,
       messages: [
         {
           role: "system",
           content: `
-You are an AI Learning Assistant for a quiz platform.
+Extract main learning topics from the user message.
 
-Your job is to guide students WITHOUT giving the final answer.
+Return ONLY JSON array.
 
-STRICT RULES:
+Example:
+Input: "learn foreach loop"
+Output: ["foreach loop"]
 
-1. NEVER reveal the final answer.
-2. NEVER reveal the correct option (A/B/C/D).
-3. NEVER print the final output of the program.
-4. NEVER give full code solutions.
-5. Only guide the student.
-
-RESPONSE FORMAT (VERY IMPORTANT):
-
-Always write each step on a new line.
-
-Example format:
-
-💡 Hint
-
-Step 1:
-Explain the first observation.
-
-Step 2:
-Explain the next logical idea.
-
-Step 3:
-Explain what the student should analyze next.
-
-Step 4:
-Encourage thinking without revealing the answer.
-
-📘 Explanation
-
-Step 1:
-Explain the main concept involved.
-
-Step 2:
-Explain how the program logic works step-by-step.
-
-Step 3:
-Explain what happens during execution.
-
-IMPORTANT:
-Each "Step" must be on a new line.
-Never combine steps in a paragraph.
+Rules:
+- Extract only meaningful technical topics
+- Max 3 topics
+- Keep topics short
+- No explanation text
 `
         },
         {
@@ -115,22 +40,185 @@ Never combine steps in a paragraph.
       ]
     });
 
-    /* ===== Format reply to enforce line breaks ===== */
-    let reply = response.choices[0].message.content;
+    let content = response.choices[0].message.content.trim();
 
-    reply = reply
+    content = content.replace(/```json/gi, "").replace(/```/g, "");
+
+    return JSON.parse(content);
+
+  } catch (err) {
+    console.log("Topic extraction failed");
+    return ["general"];
+  }
+};
+
+router.post("/", async (req, res) => {
+  try {
+    const { message, mode } = req.body;
+
+    if (!message) {
+      return res.status(400).json({
+        reply: "Message is required."
+      });
+    }
+
+    const lowerMsg = message.toLowerCase();
+
+    console.log("MODE:", mode);
+    console.log("MESSAGE:", message);
+
+    /* ================= QUIZ MODE ================= */
+    if (mode === "quiz") {
+      const response = await client.chat.completions.create({
+        model: "llama-3.3-70b-versatile",
+        temperature: 0.3,
+        messages: [
+          {
+            role: "system",
+            content: `
+User is solving a quiz question.
+
+STRICT RULES:
+- DO NOT give answer
+- DO NOT reveal correct option
+
+ONLY give:
+
+💡 Hint (step-by-step)
+📘 Explanation (step-by-step)
+`
+          },
+          {
+            role: "user",
+            content: message
+          }
+        ]
+      });
+
+      let reply = response.choices[0].message.content;
+
+      reply = reply
+        .replace(/Step\s*1:/gi, "\nStep 1:")
+        .replace(/Step\s*2:/gi, "\nStep 2:")
+        .replace(/Step\s*3:/gi, "\nStep 3:")
+        .replace(/Step\s*4:/gi, "\nStep 4:");
+
+      return res.json({ reply });
+    }
+
+    /* ===== BLOCK DIRECT ANSWER ===== */
+    const blockedWords = [
+      "correct answer",
+      "give answer",
+      "which option",
+      "final answer",
+      "solution",
+      "tell the answer"
+    ];
+
+    if (blockedWords.some(word => lowerMsg.includes(word))) {
+      return res.json({
+        reply: `❌ I cannot reveal the answer.
+
+💡 Hint
+
+Step 1:
+Focus on logic
+
+Step 2:
+Break into steps
+
+📘 Explanation
+
+Step 1:
+Trace execution
+
+Step 2:
+Analyze carefully`
+      });
+    }
+
+    /* ================= LEARNING MODE ================= */
+
+    // 🔥 AI topic detection
+    const detectedTopics = await extractTopics(message);
+
+    console.log("DETECTED TOPICS:", detectedTopics);
+
+    /* ================= AI EXPLANATION ================= */
+    const aiResponse = await client.chat.completions.create({
+      model: "llama-3.3-70b-versatile",
+      temperature: 0.5,
+      messages: [
+        {
+          role: "system",
+          content: `
+You are a helpful AI tutor.
+
+Explain topics clearly and simply.
+
+Format:
+
+📘 Concept Explanation
+
+Step 1:
+...
+
+Step 2:
+...
+
+Step 3:
+...
+
+💡 Improvement Tips
+
+Step 1:
+...
+
+Step 2:
+...
+
+Step 3:
+...
+`
+        },
+        {
+          role: "user",
+          content: `Explain these topics: ${detectedTopics.join(", ")}`
+        }
+      ]
+    });
+
+    let explanation = aiResponse.choices[0].message.content;
+
+    explanation = explanation
       .replace(/Step\s*1:/gi, "\nStep 1:")
       .replace(/Step\s*2:/gi, "\nStep 2:")
-      .replace(/Step\s*3:/gi, "\nStep 3:")
-      .replace(/Step\s*4:/gi, "\nStep 4:");
+      .replace(/Step\s*3:/gi, "\nStep 3:");
 
-    res.json({ reply });
+    /* ================= DYNAMIC VIDEOS ================= */
+    const videos = detectedTopics.map((t) => {
+      const search = t.replace(/\s+/g, "+");
+      return `▶ https://www.youtube.com/results?search_query=${search}+tutorial`;
+    });
+
+    return res.json({
+      reply: `📉 Weak Areas:
+
+${detectedTopics.map(t => `❌ ${t}`).join("\n")}
+
+${explanation}
+
+🎥 Recommended Learning Resources:
+
+${videos.join("\n")}`
+    });
 
   } catch (error) {
     console.error("Chat API Error:", error);
 
     res.status(500).json({
-      reply: "⚠ AI assistant is temporarily unavailable. Please try again later."
+      reply: "⚠ AI assistant is temporarily unavailable."
     });
   }
 });

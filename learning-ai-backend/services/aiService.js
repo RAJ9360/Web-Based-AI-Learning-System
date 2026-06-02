@@ -39,16 +39,27 @@ Generate ONLY theory-based conceptual MCQs.
 
 Rules:
 - No code snippets
-- Focus on concepts, definitions, and behavior
-- Avoid output-based questions
+- Focus on concepts
+- Avoid repeating common textbook questions
 `;
     }
+
+    // 🔥 RANDOM SEED (VERY IMPORTANT)
+    const randomSeed = Math.floor(Math.random() * 100000);
 
     // ================= PROMPT =================
     const prompt = `
 You are a senior technical interviewer.
 
-Generate EXACTLY 5 ${level} level ${quizType} MCQs about ${topic}.
+Generate 5 UNIQUE and DIFFERENT ${level} level ${quizType} MCQs about ${topic}.
+
+IMPORTANT RULES:
+- Questions MUST be different every time
+- Avoid repeating common examples
+- Use different concepts within ${topic}
+- Mix easy, medium, and tricky questions
+- Include real interview-style questions
+- Do NOT repeat patterns
 
 Return ONLY valid JSON.
 
@@ -65,21 +76,25 @@ FORMAT:
 STRICT RULES:
 - Exactly 5 questions
 - Exactly 4 options per question
-- correctAnswer must exactly match one option
-- No explanations
+- No explanation
 - No markdown
 - Return ONLY JSON
+
+Random Seed: ${randomSeed}
 
 ${typeInstruction}
 `;
 
     const response = await client.chat.completions.create({
       model: "llama-3.1-8b-instant",
-      temperature: 0.2,
+
+      // 🔥 IMPORTANT CHANGE
+      temperature: 0.8,
+
       messages: [
         {
           role: "system",
-          content: "Return ONLY valid JSON. Do not include any text outside JSON."
+          content: "Return ONLY valid JSON. No extra text."
         },
         {
           role: "user",
@@ -119,8 +134,13 @@ ${typeInstruction}
       return [];
     }
 
+    // 🔥 REMOVE DUPLICATES (VERY IMPORTANT)
+    const uniqueQuestions = [
+      ...new Map(parsed.map(q => [q.question, q])).values()
+    ];
+
     // ================= VALIDATION =================
-    const validQuestions = parsed.filter((q) => {
+    const validQuestions = uniqueQuestions.filter((q) => {
       return (
         q &&
         typeof q.question === "string" &&
@@ -131,7 +151,7 @@ ${typeInstruction}
       );
     });
 
-    console.log(`✅ Generated ${validQuestions.length} valid questions`);
+    console.log(`✅ Generated ${validQuestions.length} unique questions`);
 
     return validQuestions;
 

@@ -10,17 +10,28 @@ const client = new OpenAI({
 
 router.post("/", async (req, res) => {
   try {
-    const { score, total, topic, level, timeTaken } = req.body;
+    const {
+      score,
+      total,
+      topic,
+      level,
+      timeTaken,
+      wrongQuestions,
+      correctQuestions
+    } = req.body;
 
     const percentage = Math.round((score / total) * 100);
 
     const response = await client.chat.completions.create({
       model: "llama-3.3-70b-versatile",
+      temperature: 0.5,
       messages: [
         {
           role: "system",
           content: `
-You are an AI performance analyst for a learning platform.
+You are an AI performance analyst.
+
+Analyze student quiz performance deeply.
 
 Return ONLY valid JSON in this format:
 
@@ -34,25 +45,36 @@ Return ONLY valid JSON in this format:
   "suggestions": ["item1","item2","item3"]
 }
 
-No extra text.
+Rules:
+- Strengths MUST be based on correct answers
+- Weaknesses MUST be based on wrong answers
+- Suggestions MUST target weaknesses
+- Give realistic values (not random)
+- No explanation text outside JSON
 `
         },
         {
           role: "user",
           content: `
+Topic: ${topic}
 Score: ${score}/${total}
 Percentage: ${percentage}%
-Topic: ${topic}
 Level: ${level}
 Time Taken: ${timeTaken} seconds
+
+Correct Questions:
+${(correctQuestions || []).join("\n")}
+
+Wrong Questions:
+${(wrongQuestions || []).join("\n")}
 `
         }
-      ],
-      temperature: 0.4
+      ]
     });
 
     let content = response.choices[0].message.content.trim();
 
+    // 🔥 SAFE JSON PARSE
     const start = content.indexOf("{");
     const end = content.lastIndexOf("}");
 
@@ -61,7 +83,15 @@ Time Taken: ${timeTaken} seconds
     }
 
     const jsonString = content.substring(start, end + 1);
-    const parsed = JSON.parse(jsonString);
+
+    let parsed;
+
+    try {
+      parsed = JSON.parse(jsonString);
+    } catch (err) {
+      console.error("JSON Parse Error:", err);
+      return res.status(500).json({ error: "JSON parsing failed" });
+    }
 
     res.json(parsed);
 

@@ -6,6 +6,9 @@ function Progress() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // 🔥 VERY IMPORTANT FIX (CHATBOT MODE RESET)
+    localStorage.setItem("chatMode", "learning");
+
     const fetchProgress = async () => {
       try {
         const userId = localStorage.getItem("userId");
@@ -25,7 +28,21 @@ function Progress() {
         }
 
         const data = await response.json();
-        setProgressData(data);
+
+        // 🔥 SAFE DEFAULTS
+        const safeData = {
+          level: data.level || "Beginner",
+          xp: data.xp || 0,
+          next_level_xp: data.next_level_xp || 100,
+          streak: data.streak || 0,
+          completed: data.completed || 0,
+          accuracy: data.accuracy || 0,
+          speed: data.speed || 0,
+          consistency: data.consistency || 0,
+          skills: data.skills || []
+        };
+
+        setProgressData(safeData);
 
       } catch (error) {
         console.error("Progress load failed:", error);
@@ -53,9 +70,13 @@ function Progress() {
     );
   }
 
+  // 🔥 FIXED: prevent overflow
   const xpPercent =
     progressData.next_level_xp > 0
-      ? (progressData.xp / progressData.next_level_xp) * 100
+      ? Math.min(
+          (progressData.xp / progressData.next_level_xp) * 100,
+          100
+        )
       : 0;
 
   return (
@@ -122,21 +143,22 @@ function Progress() {
       <div className="skill-card">
         <h3>📚 Skill Growth</h3>
 
-        {/* If you have skills column in DB, map here.
-            Otherwise remove this section for now */}
-
-        {progressData.skills && progressData.skills.map((skill, i) => (
-          <div key={i} className="skill-row">
-            <span>{skill.name}</span>
-            <div className="skill-bar">
-              <div
-                className="skill-fill"
-                style={{ width: `${skill.value}%` }}
-              ></div>
+        {progressData.skills.length === 0 ? (
+          <p>No skill data available yet.</p>
+        ) : (
+          progressData.skills.map((skill, i) => (
+            <div key={i} className="skill-row">
+              <span>{skill.name}</span>
+              <div className="skill-bar">
+                <div
+                  className="skill-fill"
+                  style={{ width: `${skill.value}%` }}
+                ></div>
+              </div>
+              <span>{skill.value}%</span>
             </div>
-            <span>{skill.value}%</span>
-          </div>
-        ))}
+          ))
+        )}
 
       </div>
 

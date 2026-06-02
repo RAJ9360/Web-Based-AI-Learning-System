@@ -6,11 +6,25 @@ function AIResult() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const { score, total, topic, level, timeTaken } =
-    location.state || {};
+  // 🔥 UPDATED: include detailed quiz data
+  const {
+    score,
+    total,
+    topic,
+    level,
+    timeTaken,
+    wrongQuestions,
+    correctQuestions
+  } = location.state || {};
 
   const [analysis, setAnalysis] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // 🔥 VERY IMPORTANT FIX (MODE RESET)
+  useEffect(() => {
+    localStorage.setItem("chatMode", "learning");   // ✅ FIXED
+    localStorage.setItem("chatTopic", topic || ""); // optional improvement
+  }, [topic]);
 
   useEffect(() => {
     const fetchAnalysis = async () => {
@@ -27,7 +41,9 @@ function AIResult() {
               total,
               topic,
               level,
-              timeTaken
+              timeTaken,
+              wrongQuestions,
+              correctQuestions
             })
           }
         );
@@ -42,7 +58,7 @@ function AIResult() {
     };
 
     fetchAnalysis();
-  }, [score, total, topic, level, timeTaken]);
+  }, [score, total, topic, level, timeTaken, wrongQuestions, correctQuestions]);
 
   if (loading) {
     return (
@@ -95,7 +111,7 @@ function AIResult() {
         <div className="ai-box">
           <h3>💪 Strengths</h3>
           <ul>
-            {analysis.strengths.map((s, i) => (
+            {analysis.strengths?.map((s, i) => (
               <li key={i}>✅ {s}</li>
             ))}
           </ul>
@@ -104,7 +120,7 @@ function AIResult() {
         <div className="ai-box">
           <h3>⚠ Weaknesses</h3>
           <ul>
-            {analysis.weaknesses.map((w, i) => (
+            {analysis.weaknesses?.map((w, i) => (
               <li key={i}>❌ {w}</li>
             ))}
           </ul>
@@ -115,7 +131,7 @@ function AIResult() {
       <div className="suggestion-card">
         <h3>🤖 AI Suggestions</h3>
         <div className="suggestion-grid">
-          {analysis.suggestions.map((s, i) => (
+          {analysis.suggestions?.map((s, i) => (
             <div key={i} className="suggestion-item">
               {s}
             </div>

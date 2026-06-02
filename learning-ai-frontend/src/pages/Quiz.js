@@ -16,6 +16,16 @@ function Quiz() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // 🔥 NEW: store answers
+  const [userAnswers, setUserAnswers] = useState([]);
+
+  // 🔥🔥🔥 FIX: SET MODE WHEN QUIZ STARTS
+  useEffect(() => {
+    localStorage.setItem("chatMode", "quiz");
+    localStorage.setItem("chatTopic", topic);
+    console.log("QUIZ MODE SET");
+  }, [topic]);
+
   /* ================= UPDATE PROGRESS ================= */
   const updateProgress = async (finalScore) => {
     try {
@@ -26,7 +36,6 @@ function Quiz() {
         return;
       }
 
-      // 1️⃣ Get current progress
       const res = await fetch(
         `http://localhost:5000/api/progress/${userId}`
       );
@@ -48,7 +57,6 @@ function Quiz() {
         consistency: savedProgress.consistency
       };
 
-      // 2️⃣ Update progress in DB
       await fetch(
         `http://localhost:5000/api/progress/${userId}`,
         {
@@ -118,6 +126,11 @@ function Quiz() {
   const handleNext = async () => {
     let newScore = score;
 
+    // 🔥 STORE USER ANSWER
+    const updatedAnswers = [...userAnswers];
+    updatedAnswers[current] = selected;
+    setUserAnswers(updatedAnswers);
+
     if (selected === questions[current].answer) {
       newScore = score + 1;
       setScore(newScore);
@@ -169,7 +182,6 @@ function Quiz() {
     );
   }
 
-  /* ================= UI ================= */
   return (
     <div className="quiz-page">
 
@@ -225,35 +237,55 @@ function Quiz() {
           </div>
         </>
       ) : showResult ? (
-        <div className="result-card">
-          <h2>Quiz Completed 🎉</h2>
-          <p>Your Score</p>
-          <div className="score-circle">
-            {score} / {questions.length}
-          </div>
 
-          <div className="result-actions">
-            <button onClick={() => navigate("/dashboard")}>
-              Back to Dashboard
-            </button>
+        // 🔥 NEW: BUILD ANALYSIS DATA
+        (() => {
+          const wrongQuestions = [];
+          const correctQuestions = [];
 
-            <button
-              onClick={() =>
-                navigate("/recommendation", {
-                  state: {
-                    score,
-                    total: questions.length,
-                    topic,
-                    level: quizType,
-                    timeTaken: 60
+          questions.forEach((q, index) => {
+            if (q.answer === userAnswers[index]) {
+              correctQuestions.push(q.q);
+            } else {
+              wrongQuestions.push(q.q);
+            }
+          });
+
+          return (
+            <div className="result-card">
+              <h2>Quiz Completed 🎉</h2>
+              <p>Your Score</p>
+              <div className="score-circle">
+                {score} / {questions.length}
+              </div>
+
+              <div className="result-actions">
+                <button onClick={() => navigate("/dashboard")}>
+                  Back to Dashboard
+                </button>
+
+                <button
+                  onClick={() =>
+                    navigate("/recommendation", {
+                      state: {
+                        score,
+                        total: questions.length,
+                        topic,
+                        level: quizType,
+                        timeTaken: 60,
+                        wrongQuestions,       // 🔥 ADDED
+                        correctQuestions      // 🔥 ADDED
+                      }
+                    })
                   }
-                })
-              }
-            >
-              AI Analysis
-            </button>
-          </div>
-        </div>
+                >
+                  AI Analysis
+                </button>
+              </div>
+            </div>
+          );
+        })()
+
       ) : null}
 
     </div>

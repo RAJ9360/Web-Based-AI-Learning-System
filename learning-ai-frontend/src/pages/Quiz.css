@@ -60,13 +60,32 @@
   max-width:700px;
   width:100%;
   animation:fadeIn 0.6s ease;
+
+  /* 🔥 FIX: prevent overflow */
+  overflow:hidden;
 }
 
+/* 🔥 FIXED QUESTION TEXT */
 .question-text{
-  text-align:center;
+  text-align:left; /* better for code */
   margin-bottom:25px;
-  font-size:22px;
+  font-size:18px;
   color:#1e40af;
+
+  /* 🔥 IMPORTANT FIX */
+  white-space: pre-wrap;     /* allow wrapping */
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+
+  /* 🔥 CODE STYLE */
+  background:#f4f6f8;
+  padding:15px;
+  border-radius:10px;
+  font-family: "Courier New", monospace;
+
+  /* 🔥 SCROLL FOR LONG CODE */
+  max-height:300px;
+  overflow-y:auto;
 }
 
 /* Options */
@@ -185,6 +204,6 @@
   }
 
   .question-text{
-    font-size:18px;
-  }
+    font-size:16px;
+  }   
 }
